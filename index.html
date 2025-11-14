@@ -1,97 +1,162 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Buen Fin</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 20px; background: #ffffff; color: #222; }
-    .kpi-container { display: flex; gap: 20px; margin-bottom: 40px; }
-    .kpi { flex: 1; background: #f5f5f5; border-left: 6px solid #d62828;
-           padding: 20px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);}
-    .chart-box { margin-bottom: 40px; }
-    h1 { color: #d62828; font-weight: 800; }
-  </style>
+<meta charset="UTF-8">
+<title>Dashboard Buen Fin 2024 vs 2025</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: #ffffff;
+        color: #111;
+    }
+    h1 {
+        color: #d60000;
+        font-size: 32px;
+        margin-bottom: 25px;
+    }
+    .cards {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 40px;
+        flex-wrap: wrap;
+    }
+    .card {
+        flex: 1;
+        min-width: 280px;
+        background: #f7f7f7;
+        padding: 25px;
+        border-radius: 12px;
+        border-left: 6px solid #d60000;
+        box-shadow: 0px 3px 6px rgba(0,0,0,0.1);
+    }
+    .card h2 {
+        margin-top: 0;
+        font-size: 20px;
+        color: #111;
+    }
+    .section-title {
+        font-size: 22px;
+        margin-top: 40px;
+        color: #111;
+        font-weight: 700;
+    }
+    canvas {
+        margin-top: 25px;
+    }
+</style>
 </head>
+
 <body>
-  <h1>Dashboard Buen Fin 2024 vs 2025</h1>
+<h1>Dashboard Buen Fin 2024 vs 2025</h1>
 
-  <div class="kpi-container">
-    <div class="kpi"><h2>Ventas Totales 2024</h2><p id="v2024">Cargando...</p></div>
-    <div class="kpi"><h2>Ventas Totales 2025</h2><p id="v2025">Cargando...</p></div>
-    <div class="kpi"><h2>Crecimiento %</h2><p id="growth">Cargando...</p></div>
-  </div>
+<div class="cards">
+    <div class="card">
+        <h2>Ventas Totales 2024</h2>
+        <p id="ventas2024">Cargando...</p>
+    </div>
 
-  <div class="chart-box"><h2>Evolución de Ventas</h2><canvas id="evolChart"></canvas></div>
-  <div class="chart-box"><h2>Ventas por Plataforma</h2><canvas id="platformChart"></canvas></div>
+    <div class="card">
+        <h2>Ventas Totales 2025</h2>
+        <p id="ventas2025">Cargando...</p>
+    </div>
+
+    <div class="card">
+        <h2>Crecimiento %</h2>
+        <p id="crecimiento">Cargando...</p>
+    </div>
+</div>
+
+<h2 class="section-title">Evolución de Ventas</h2>
+<canvas id="evolucionChart"></canvas>
+
+<h2 class="section-title">Ventas por Plataforma</h2>
+<canvas id="plataformaChart"></canvas>
 
 <script>
-  const sheetUrl = "https://docs.google.com/spreadsheets/d/1a5uIb4Q8ZtwxdQvaSDimL0X8fYnXv0fe/gviz/tq?tqx=out:csv&sheet=BF%2025";
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRVbkrd_jRZduzoXQEGEP_qjYnA_NGQp5g8L_WI6N44NlOtYQ0Sq9_eqIYHpItSFg/pub?gid=1022750940&single=true&output=csv";
 
-  async function loadCSV(url) {
-    const res = await fetch(url);
-    const text = await res.text();
-    return text.split("\n").map(r => r.split(","));
-  }
+async function cargarDatos() {
+    const response = await fetch(CSV_URL);
+    const data = await response.text();
+    const filas = data.split("\n").map(f => f.split(","));
 
-  function sumByYear(rows, year) {
-    return rows.filter(r => r[0] == year)
-               .reduce((acc, r) => acc + Number(r[2] || 0), 0);
-  }
+    let total2024 = 0;
+    let total2025 = 0;
+    let fechas = [];
+    let evolucion = [];
 
-  function groupByPlatform(rows, year) {
-    const map = {};
-    rows.filter(r => r[0] == year).forEach(r => {
-      const platform = r[1];
-      const sales = Number(r[2] || 0);
-      map[platform] = (map[platform] || 0) + sales;
+    let plataformas = {};
+
+    for (let i = 1; i < filas.length; i++) {
+        let f = filas[i];
+        if (f.length < 5) continue;
+
+        let fecha = f[0];
+        let venta2024 = parseFloat(f[1]) || 0;
+        let venta2025 = parseFloat(f[2]) || 0;
+        let plataforma = f[3];
+
+        total2024 += venta2024;
+        total2025 += venta2025;
+
+        fechas.push(fecha);
+        evolucion.push(venta2025);
+
+        if (!plataformas[plataforma]) plataformas[plataforma] = 0;
+        plataformas[plataforma] += venta2025;
+    }
+
+    document.getElementById("ventas2024").innerText = "$ " + total2024.toLocaleString();
+    document.getElementById("ventas2025").innerText = "$ " + total2025.toLocaleString();
+
+    let crecimiento = ((total2025 - total2024) / total2024) * 100;
+    document.getElementById("crecimiento").innerText =
+        crecimiento.toFixed(2) + " %";
+
+    dibujarEvolucion(fechas, evolucion);
+    dibujarPlataformas(plataformas);
+}
+
+let chart1, chart2;
+
+function dibujarEvolucion(fechas, valores) {
+    if (chart1) chart1.destroy();
+    chart1 = new Chart(document.getElementById("evolucionChart"), {
+        type: "line",
+        data: {
+            labels: fechas,
+            datasets: [{
+                label: "Ventas 2025",
+                data: valores,
+                borderWidth: 3
+            }]
+        }
     });
-    return map;
-  }
+}
 
-  async function init() {
-    const rows = await loadCSV(sheetUrl);
-
-    const v2024 = sumByYear(rows, "2024");
-    const v2025 = sumByYear(rows, "2025");
-
-    document.getElementById("v2024").textContent = v2024.toLocaleString();
-    document.getElementById("v2025").textContent = v2025.toLocaleString();
-
-    const growth = ((v2025 - v2024) / v2024 * 100).toFixed(1);
-    document.getElementById("growth").textContent = growth + "%";
-
-    const days = [...new Set(rows.map(r => r[3]))];
-    const evo2024 = days.map(d => rows.filter(r => r[0]=="2024" && r[3]==d)
-                                      .reduce((a,b)=>a+Number(b[2]||0),0));
-    const evo2025 = days.map(d => rows.filter(r => r[0]=="2025" && r[3]==d)
-                                      .reduce((a,b)=>a+Number(b[2]||0),0));
-
-    new Chart(document.getElementById("evolChart"), {
-      type: "line",
-      data: { labels: days,
-        datasets: [
-          { label: "2024", data: evo2024, borderWidth: 3 },
-          { label: "2025", data: evo2025, borderWidth: 3 }
-        ]}
+function dibujarPlataformas(obj) {
+    if (chart2) chart2.destroy();
+    chart2 = new Chart(document.getElementById("plataformaChart"), {
+        type: "bar",
+        data: {
+            labels: Object.keys(obj),
+            datasets: [{
+                label: "Ventas 2025",
+                data: Object.values(obj),
+                borderWidth: 2
+            }]
+        }
     });
+}
 
-    const p2024 = groupByPlatform(rows, "2024");
-    const p2025 = groupByPlatform(rows, "2025");
-    const platforms = [...new Set([...Object.keys(p2024), ...Object.keys(p2025)])];
-
-    new Chart(document.getElementById("platformChart"), {
-      type: "bar",
-      data: { labels: platforms,
-        datasets: [
-          { label: "2024", data: platforms.map(p => p2024[p] || 0) },
-          { label: "2025", data: platforms.map(p => p2025[p] || 0) }
-        ]}
-    });
-  }
-
-  init();
+cargarDatos();
+setInterval(cargarDatos, 60000); // Actualiza cada 60s
 </script>
+
 </body>
 </html>
+
